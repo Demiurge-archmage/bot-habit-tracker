@@ -50,3 +50,12 @@ async def get_habit_log_dates(db: aiosqlite.Connection, habit_id: int) -> set[st
     )
     rows = await cursor.fetchall()
     return {row["date"] for row in rows}
+
+
+async def deactivate_habit(db: aiosqlite.Connection, habit_id: int, user_id: int) -> bool:
+    cursor = await db.execute(
+        "UPDATE habits SET is_active = 0 WHERE id = ? AND user_id = ?",
+        (habit_id, user_id),
+    )
+    await db.commit()
+    return cursor.rowcount > 0

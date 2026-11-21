@@ -8,3 +8,11 @@ pydantic_core==2.50.5
 tzlocal==5.4.5
 python-dotenv==1.2.4
 aiosqlite==0.22.1
+contourpy==1.4.0
+cycler==0.12.1
+fonttools==4.68.0
+kiwisolver==1.5.1
+matplotlib==3.11.2
+numpy==2.5.5
+pillow==13.0.0
+pyparsing==3.3.3

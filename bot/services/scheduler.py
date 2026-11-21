@@ -3,6 +3,7 @@ import logging
 import aiosqlite
 from aiogram import Bot
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+from apscheduler.jobstores.base import JobLookupError
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 from tzlocal import get_localzone
@@ -36,6 +37,12 @@ class ReminderScheduler:
             id=f"remind:{habit_id}",
             replace_existing=True,
         )
+
+    def remove_habit(self, habit_id: int) -> None:
+        try:
+            self.scheduler.remove_job(f"remind:{habit_id}")
+        except JobLookupError:
+            pass
 
     async def _send_reminder(self, habit_id: int, user_id: int) -> None:
         cursor = await self.db.execute(
