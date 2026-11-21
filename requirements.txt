@@ -6,3 +6,4 @@ magic-filter==1.0.12
 pydantic==2.14.4
 pydantic_core==2.50.5
 tzlocal==5.4.5
+python-dotenv==1.2.4
