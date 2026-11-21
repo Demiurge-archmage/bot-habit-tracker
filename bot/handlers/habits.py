@@ -1,13 +1,21 @@
 import re
+from datetime import date
 
 import aiosqlite
 from aiogram import F, Router
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import Message
+from aiogram.types import CallbackQuery, Message
 
-from bot.database.habits import add_habit, get_user_habits, upsert_user
+from bot.database.habits import (
+    add_habit,
+    get_habit_log_dates,
+    get_user_habits,
+    mark_done,
+    upsert_user,
+)
+from bot.keyboards.habits_kb import current_streak, habits_inline_keyboard
 
 router = Router()
 
@@ -32,15 +40,50 @@ def _habits_list_text(habits: list[aiosqlite.Row]) -> str:
 @router.message(F.text == "📋 Мои привычки")
 async def show_habits(message: Message, db: aiosqlite.Connection) -> None:
     habits = await get_user_habits(db, message.from_user.id)
-    await message.answer(_habits_list_text(habits))
+    if not habits:
+        await message.answer("У тебя пока нет привычек. Нажми «➕ Добавить привычку», чтобы начать!")
+        return
+    await message.answer(
+        _habits_list_text(habits) + "\n\nОтметь выполненное на сегодня кнопкой ниже:",
+        reply_markup=habits_inline_keyboard(habits),
+    )
+
+
+@router.callback_query(F.data.startswith("done:"))
+async def habit_done(callback: CallbackQuery, db: aiosqlite.Connection) -> None:
+    habit_id = int(callback.data.split(":")[1])
+    inserted = await mark_done(db, habit_id, date.today().isoformat())
+
+    log_dates = await get_habit_log_dates(db, habit_id)
+    streak = current_streak(log_dates, date.today())
+    streak_part = f" Серия: {streak} 🔥" if streak > 1 else ""
+
+    if inserted:
+        await callback.answer(f"Отмечено!{streak_part}", show_alert=False)
+    else:
+        await callback.answer("Эта привычка уже отмечена сегодня.", show_alert=False)
+
+    habits = await get_user_habits(db, callback.from_user.id)
+    await callback.message.edit_reply_markup(reply_markup=habits_inline_keyboard(habits))
 
 
 @router.message(F.text == "📊 Статистика")
-async def show_stats(message: Message) -> None:
-    await message.answer(
-        "📊 Статистика появится, когда ты начнёшь отмечать выполнение привычек. "
-        "Это следующий шаг разработки!"
-    )
+async def show_stats(message: Message, db: aiosqlite.Connection) -> None:
+    habits = await get_user_habits(db, message.from_user.id)
+    if not habits:
+        await message.answer("Пока нечего считать — сначала добавь привычку.")
+        return
+
+    today = date.today()
+    lines = ["📊 Твоя статистика:\n"]
+    for habit in habits:
+        log_dates = await get_habit_log_dates(db, habit["id"])
+        streak = current_streak(log_dates, today)
+        streak_part = f"{streak} дн. 🔥" if streak else "нет"
+        lines.append(
+            f"• {habit['name']}: серия — {streak_part}, всего отметок — {len(log_dates)}"
+        )
+    await message.answer("\n".join(lines))
 
 
 @router.message(F.text == "➕ Добавить привычку")

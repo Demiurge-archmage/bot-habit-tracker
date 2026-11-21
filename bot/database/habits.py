@@ -33,3 +33,20 @@ async def get_user_habits(db: aiosqlite.Connection, user_id: int) -> list[aiosql
         (user_id,),
     )
     return await cursor.fetchall()
+
+
+async def mark_done(db: aiosqlite.Connection, habit_id: int, date: str) -> bool:
+    cursor = await db.execute(
+        "INSERT OR IGNORE INTO habit_logs (habit_id, date) VALUES (?, ?)",
+        (habit_id, date),
+    )
+    await db.commit()
+    return cursor.rowcount > 0
+
+
+async def get_habit_log_dates(db: aiosqlite.Connection, habit_id: int) -> set[str]:
+    cursor = await db.execute(
+        "SELECT date FROM habit_logs WHERE habit_id = ?", (habit_id,)
+    )
+    rows = await cursor.fetchall()
+    return {row["date"] for row in rows}
