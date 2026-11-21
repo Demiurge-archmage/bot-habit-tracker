@@ -2,8 +2,10 @@ import asyncio
 import logging
 
 from aiogram import Bot, Dispatcher
+from aiogram.client.session.aiohttp import AiohttpSession
+from aiogram.client.telegram import TelegramAPIServer
 
-from bot.config import BOT_TOKEN
+from bot.config import BOT_TOKEN, TELEGRAM_API_BASE
 from bot.handlers.start import router as start_router
 
 
@@ -13,7 +15,14 @@ async def main() -> None:
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
 
-    bot = Bot(token=BOT_TOKEN)
+    session = None
+    if TELEGRAM_API_BASE:
+        session = AiohttpSession(api=TelegramAPIServer.from_base(TELEGRAM_API_BASE))
+        logging.getLogger(__name__).warning(
+            "Используется кастомный Telegram API: %s", TELEGRAM_API_BASE
+        )
+
+    bot = Bot(token=BOT_TOKEN, session=session)
     dp = Dispatcher()
     dp.include_router(start_router)
 
