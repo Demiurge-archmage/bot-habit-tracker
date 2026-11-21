@@ -16,6 +16,7 @@ from bot.database.habits import (
     upsert_user,
 )
 from bot.keyboards.habits_kb import current_streak, habits_inline_keyboard
+from bot.services.scheduler import ReminderScheduler
 
 router = Router()
 
@@ -109,7 +110,12 @@ async def add_habit_name(message: Message, state: FSMContext) -> None:
 
 
 @router.message(StateFilter(AddHabit.reminder_time))
-async def add_habit_time(message: Message, state: FSMContext, db: aiosqlite.Connection) -> None:
+async def add_habit_time(
+    message: Message,
+    state: FSMContext,
+    db: aiosqlite.Connection,
+    scheduler: ReminderScheduler,
+) -> None:
     text = message.text.strip().lower()
     if text == "нет":
         reminder_time = None
@@ -121,8 +127,11 @@ async def add_habit_time(message: Message, state: FSMContext, db: aiosqlite.Conn
 
     data = await state.get_data()
     await upsert_user(db, message.from_user)
-    await add_habit(db, message.from_user.id, data["name"], reminder_time)
+    habit_id = await add_habit(db, message.from_user.id, data["name"], reminder_time)
     await state.clear()
+
+    if reminder_time:
+        scheduler.schedule_habit(habit_id, message.from_user.id, reminder_time)
 
     time_part = f" Напомню в {reminder_time}." if reminder_time else ""
     await message.answer(f"✅ Привычка «{data['name']}» добавлена!{time_part}")

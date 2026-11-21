@@ -9,6 +9,7 @@ from bot.config import BOT_TOKEN, TELEGRAM_API_BASE
 from bot.database.db import init_db
 from bot.handlers.habits import router as habits_router
 from bot.handlers.start import router as start_router
+from bot.services.scheduler import ReminderScheduler
 
 
 async def main() -> None:
@@ -32,10 +33,15 @@ async def main() -> None:
     db = await init_db()
     dp["db"] = db
 
+    reminders = ReminderScheduler(bot, db)
+    dp["scheduler"] = reminders
+    await reminders.start()
+
     await bot.delete_webhook(drop_pending_updates=True)
     try:
         await dp.start_polling(bot)
     finally:
+        reminders.scheduler.shutdown(wait=False)
         await db.close()
 
 
