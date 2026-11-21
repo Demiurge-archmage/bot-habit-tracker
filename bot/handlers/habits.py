@@ -6,7 +6,7 @@ from aiogram import F, Router
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import CallbackQuery, Message
+from aiogram.types import BufferedInputFile, CallbackQuery, Message
 
 from bot.database.habits import (
     add_habit,
@@ -128,7 +128,10 @@ async def show_chart(message: Message, db: aiosqlite.Connection) -> None:
         (habit["name"], await get_habit_log_dates(db, habit["id"])) for habit in habits
     ]
     chart = render_progress_chart(habits_data)
-    await message.answer_photo(chart, caption="Твой прогресс за последние 30 дней 🌱")
+    await message.answer_photo(
+        BufferedInputFile(chart.getvalue(), filename="progress.png"),
+        caption="Твой прогресс за последние 30 дней 🌱",
+    )
 
 
 @router.message(F.text == "📊 Статистика")
