@@ -6,6 +6,8 @@ from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.client.telegram import TelegramAPIServer
 
 from bot.config import BOT_TOKEN, TELEGRAM_API_BASE
+from bot.database.db import init_db
+from bot.handlers.habits import router as habits_router
 from bot.handlers.start import router as start_router
 
 
@@ -25,9 +27,16 @@ async def main() -> None:
     bot = Bot(token=BOT_TOKEN, session=session)
     dp = Dispatcher()
     dp.include_router(start_router)
+    dp.include_router(habits_router)
+
+    db = await init_db()
+    dp["db"] = db
 
     await bot.delete_webhook(drop_pending_updates=True)
-    await dp.start_polling(bot)
+    try:
+        await dp.start_polling(bot)
+    finally:
+        await db.close()
 
 
 if __name__ == "__main__":
